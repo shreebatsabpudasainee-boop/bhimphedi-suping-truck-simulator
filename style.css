@@ -488,7 +488,7 @@ textarea {
    ============================================================================ */
 .map-widget {
   position: absolute;
-  top: calc(64px + var(--safe-top));
+  top: calc(74px + var(--safe-top));
   right: calc(10px + var(--safe-right));
   z-index: 24;
   width: 248px;
@@ -657,10 +657,16 @@ textarea {
   transition: transform 0.1s linear;
 }
 
+.custom-cp-icon {
+  background: transparent;
+  border: none;
+}
+
 .map-pin-badge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 4px;
+  width: max-content;
   padding: 2px 6px;
   border-radius: 999px;
   background: rgba(15, 26, 21, 0.92);
@@ -670,6 +676,7 @@ textarea {
   font-weight: 700;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -50%);
 }
 
 .map-pin-badge.pin-gorge {
@@ -1622,6 +1629,10 @@ textarea {
   letter-spacing: 0.06em;
 }
 
+#profileModal {
+  z-index: 70;
+}
+
 .lic-seal {
   padding: 3px 7px;
   border-radius: 6px;
@@ -1630,6 +1641,8 @@ textarea {
   font-size: 0.65rem;
   font-weight: 700;
   color: #ffe3a3;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .license-body {
@@ -1844,9 +1857,15 @@ textarea {
   }
 
   .map-widget {
-    top: calc(102px + var(--safe-top));
+    top: calc(116px + var(--safe-top));
     right: calc(8px + var(--safe-right));
     width: 174px;
+  }
+
+  .map-widget.expanded {
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    width: auto;
   }
 
   .live-map-container {
@@ -1928,9 +1947,19 @@ textarea {
   }
 
   .horn-prompt {
-    top: calc(102px + var(--safe-top));
-    max-width: 48vw;
+    top: calc(116px + var(--safe-top));
+    left: calc(8px + var(--safe-left));
+    max-width: calc(100vw - 196px);
     font-size: 0.7rem;
+  }
+
+  .screen-banner {
+    top: calc(304px + var(--safe-top));
+    max-width: calc(100vw - 24px);
+    padding: 8px 16px;
+    font-size: 0.92rem;
+    white-space: normal;
+    text-align: center;
   }
 
   .stats-grid {

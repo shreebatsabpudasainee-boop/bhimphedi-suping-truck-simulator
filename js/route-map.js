@@ -154,8 +154,8 @@
           const icon = L.divIcon({
             className: 'custom-cp-icon',
             html: `<div class="map-pin-badge ${cp.badgeClass}"><span>${cp.emoji}</span><span>${cp.shortName}</span></div>`,
-            iconSize: null,
-            iconAnchor: [94, 12]
+            iconSize: [0, 0],
+            iconAnchor: [0, 0]
           });
           L.marker([cp.lat, cp.lng], { icon })
             .addTo(this.map)

@@ -1,0 +1,14 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+.cache/
+
+# Dependencies (none required for zero-build GitHub Pages)
+node_modules/
