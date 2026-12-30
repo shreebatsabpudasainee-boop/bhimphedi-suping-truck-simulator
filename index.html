@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Bhimphedi - Suping Truck Simulator: A mobile-friendly 2.5D Nepali mountain highway truck game featuring live satellite GPS maps of Suping Village, Suping Gorge Camp, and Bhimphedi Bazaar, Makawanpur." />
+  <meta name="theme-color" content="#122019" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Bhimphedi - Suping Truck Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2313211b'/%3E%3Crect x='10' y='16' width='44' height='30' rx='6' fill='%23d94e28'/%3E%3Crect x='14' y='20' width='36' height='12' rx='3' fill='%23f4a623'/%3E%3Ccircle cx='20' cy='48' r='6' fill='%23111'/%3E%3Ccircle cx='44' cy='48' r='6' fill='%23111'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet.js CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Full-Viewport 2.5D Game Canvas -->
+    <canvas id="gameCanvas" aria-label="Bhimphedi to Suping mountain road truck simulator game"></canvas>
+
+    <!-- Monsoon Rain Windshield Wiper Overlay (visible only in Rain mode) -->
+    <div id="wiperOverlay" class="wiper-overlay" aria-hidden="true">
+      <div class="wiper wiper-left"></div>
+      <div class="wiper wiper-right"></div>
+    </div>
+
+    <!-- Subtle On-Canvas Screen Feedback Layer -->
+    <div id="screenBanner" class="screen-banner" role="status" aria-live="polite"></div>
+    <div id="damageFlash" class="damage-flash" aria-hidden="true"></div>
+    <div id="swipeIndicator" class="swipe-indicator" aria-hidden="true">
+      <span class="swipe-arrow">‹</span>
+      <span id="swipeValue" class="swipe-value">SWIPE</span>
+      <span class="swipe-arrow">›</span>
+    </div>
+
+    <!-- Top HUD Bar (shown during gameplay) -->
+    <header id="hudTop" class="hud-top hidden">
+      <!-- Driver Badge Button -->
+      <button id="hudDriverBtn" class="hud-driver-badge" type="button" title="Open Driver Profile & License Card">
+        <span class="driver-avatar-wrap">
+          <img id="hudDriverPhoto" class="driver-avatar-img hidden" alt="Driver photo" />
+          <span id="hudDriverInitials" class="driver-avatar-initials">A</span>
+        </span>
+        <span class="driver-badge-meta">
+          <span id="hudDriverName" class="driver-badge-name">Anush</span>
+          <span id="hudRouteLabel" class="driver-badge-route">Suping → Bhimphedi</span>
+        </span>
+      </button>
+
+      <!-- Center Trip Progress & Timer -->
+      <div class="hud-trip-pill">
+        <div class="trip-numbers">
+          <span id="hudDistance" class="mono-val">0.00</span><span class="unit-sm"> / 2.40 km</span>
+          <span class="trip-sep">•</span>
+          <span id="hudTimer" class="mono-val">00:00</span>
+        </div>
+        <div class="trip-track" aria-label="Route progress">
+          <div id="hudProgressFill" class="trip-track-fill"></div>
+          <span class="track-pin pin-start" title="Suping Village"></span>
+          <span class="track-pin pin-mid" title="Suping Gorge Camp"></span>
+          <span class="track-pin pin-end" title="Bhimphedi Bazaar"></span>
+        </div>
+        <div id="hudNextCheckpoint" class="trip-next">Next: Suping Gorge Camp</div>
+      </div>
+
+      <!-- Right Utility Actions -->
+      <div class="hud-actions">
+        <!-- Weather Quick Toggles -->
+        <div class="weather-group" role="group" aria-label="Weather selector">
+          <button type="button" class="icon-chip active" data-weather="sunny" title="Sunny">☀️</button>
+          <button type="button" class="icon-chip" data-weather="foggy" title="Foggy">🌫️</button>
+          <button type="button" class="icon-chip" data-weather="rain" title="Monsoon Rain">🌧️</button>
+        </div>
+
+        <button id="btnHeadlights" type="button" class="icon-chip" title="Headlights (L)" aria-label="Toggle headlights">💡</button>
+        <button id="btnAudio" type="button" class="icon-chip active" title="Sound On/Off" aria-label="Toggle sound">🔊</button>
+        <button id="btnPause" type="button" class="icon-chip" title="Pause (P)" aria-label="Pause game">⏸</button>
+      </div>
+    </header>
+
+    <!-- Live Interactive GPS Minimap Widget (Leaflet.js) -->
+    <aside id="mapWidget" class="map-widget hidden" aria-label="Live GPS map of Suping and Bhimphedi">
+      <div class="map-header">
+        <div class="map-title-group">
+          <span class="gps-dot"></span>
+          <span class="map-title map-title-compact">GPS LIVE</span>
+          <span class="map-title map-title-full">GPS • 27.5357, 85.1284</span>
+        </div>
+        <div class="map-controls">
+          <button id="btnMapLayer" type="button" class="map-mini-btn" title="Switch between Satellite and Street View">SAT</button>
+          <a id="btnGoogleMaps" class="map-mini-btn" href="https://www.google.com/maps?q=27.5357249,85.1284191" target="_blank" rel="noopener noreferrer" title="Open Suping in Google Maps">GMAP ↗</a>
+          <button id="btnMapExpand" type="button" class="map-mini-btn" title="Expand / collapse map" aria-label="Expand map">⤢</button>
+        </div>
+      </div>
+      <div id="liveMap" class="live-map-container">
+        <div id="mapFallback" class="map-fallback hidden">
+          <p><strong>Suping ↔ Bhimphedi</strong></p>
+          <p class="mono-sm">27.5357249, 85.1284191</p>
+          <div class="fallback-route-svg" aria-hidden="true"></div>
+          <p class="tiny-note">Map tiles need internet connection</p>
+        </div>
+      </div>
+      <div class="map-footer">
+        <span id="mapCoordReadout" class="mono-sm">27.53572°N, 85.12842°E</span>
+        <span id="mapCheckpointTag" class="checkpoint-tag">Suping Village</span>
+      </div>
+    </aside>
+
+    <!-- Oncoming Traffic / Horn Advice Toast -->
+    <div id="hornPrompt" class="horn-prompt hidden" aria-live="polite">
+      📢 Curve ahead! Tap <strong>HORN</strong> for oncoming traffic
+    </div>
+
+    <!-- Bottom Dashboard & Controls Shell -->
+    <footer id="hudBottom" class="hud-bottom hidden">
+      <!-- Switchable Control Quick-Switch Bar -->
+      <div class="control-switch-bar" role="tablist" aria-label="Driving control method">
+        <button type="button" class="ctrl-tab active" data-ctrl="wheel" role="tab" aria-selected="true">🎡 Wheel</button>
+        <button type="button" class="ctrl-tab" data-ctrl="arrows" role="tab" aria-selected="false">◀▶ Buttons</button>
+        <button type="button" class="ctrl-tab" data-ctrl="swipe" role="tab" aria-selected="false">👆 Swipe</button>
+        <button type="button" class="ctrl-tab" data-ctrl="tilt" role="tab" aria-selected="false">📱 Tilt</button>
+        <button id="btnTiltPermission" type="button" class="ctrl-tab tilt-perm-btn hidden">Enable Tilt Permission</button>
+        <span class="kbd-hint">Keys: WASD / Arrows • Space Horn</span>
+      </div>
+
+      <!-- Main Bottom Interactive Row: Left Control | Center Instruments | Right Pedals + Horn -->
+      <div class="hud-controls-row">
+        <!-- Left Steering Area -->
+        <div class="ctrl-zone ctrl-left">
+          <!-- Mode 1: On-Screen Rotatable Steering Wheel -->
+          <div id="ctrlWheelWrap" class="wheel-wrap active">
+            <div id="steeringWheel" class="steering-wheel" role="slider" aria-label="Steering wheel" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+              <div class="wheel-rim">
+                <div class="wheel-top-marker"></div>
+                <div class="wheel-spoke spoke-left"></div>
+                <div class="wheel-spoke spoke-right"></div>
+                <div class="wheel-spoke spoke-bottom"></div>
+                <div class="wheel-hub">
+                  <span class="hub-text">NEPAL</span>
+                  <span class="hub-sub">HORN</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 2: Arrow Buttons -->
+          <div id="ctrlArrowsWrap" class="arrow-steer-wrap">
+            <button id="btnSteerLeft" type="button" class="drive-btn steer-btn" aria-label="Steer left">◀</button>
+            <button id="btnSteerRight" type="button" class="drive-btn steer-btn" aria-label="Steer right">▶</button>
+          </div>
+
+          <!-- Mode 3: Swipe Hint Badge -->
+          <div id="ctrlSwipeWrap" class="swipe-hint-wrap">
+            <div class="swipe-badge">
+              <span>‹ Drag road to steer ›</span>
+            </div>
+          </div>
+
+          <!-- Mode 4: Tilt Readout & Calibration -->
+          <div id="ctrlTiltWrap" class="tilt-wrap">
+            <div class="tilt-meter">
+              <div id="tiltBubble" class="tilt-bubble"></div>
+            </div>
+            <div class="tilt-actions">
+              <span id="tiltStatus" class="tiny-note">Tilt phone to steer</span>
+              <button id="btnTiltCalibrate" type="button" class="mini-pill-btn">Center Zero</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center Instrument Cluster -->
+        <div class="instrument-cluster">
+          <!-- Speed & Gear -->
+          <div class="speed-gear-box">
+            <div class="speed-readout">
+              <span id="hudSpeed" class="speed-num">0</span>
+              <span class="speed-unit">km/h</span>
+            </div>
+            <div class="gear-box" aria-label="Current gear">
+              <span class="gauge-label">GEAR</span>
+              <span id="hudGear" class="gear-val">N</span>
+            </div>
+          </div>
+
+          <!-- Fuel & Cargo Meters -->
+          <div class="meters-stack">
+            <div class="meter-row">
+              <span class="meter-label">⛽ FUEL</span>
+              <div class="meter-bar">
+                <div id="hudFuelFill" class="meter-fill fuel-fill" style="width: 100%"></div>
+              </div>
+              <span id="hudFuelText" class="mono-xs">100%</span>
+            </div>
+            <div class="meter-row">
+              <span class="meter-label">📦 CARGO</span>
+              <div class="meter-bar">
+                <div id="hudCargoFill" class="meter-fill cargo-fill" style="width: 100%"></div>
+              </div>
+              <span id="hudCargoText" class="mono-xs">100%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Horn & Pedals -->
+        <div class="ctrl-zone ctrl-right">
+          <button id="btnHorn" type="button" class="horn-btn" aria-label="Blow truck horn">
+            <span class="horn-icon">📢</span>
+            <span class="horn-label">HORN</span>
+          </button>
+          <div class="pedals-wrap">
+            <button id="btnBrake" type="button" class="pedal-btn brake-pedal" aria-label="Brake and reverse">
+              <span class="pedal-title">BRAKE</span>
+              <span class="pedal-sub">REV</span>
+            </button>
+            <button id="btnGas" type="button" class="pedal-btn gas-pedal" aria-label="Accelerate">
+              <span class="pedal-title">GAS</span>
+              <span class="pedal-sub">▲</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Start / Title & Driver Profile Overlay -->
+    <section id="titleScreen" class="overlay-screen" aria-label="Start screen">
+      <div class="hero-card">
+        <div class="hero-header">
+          <div class="route-crest">MAKAWANPUR • NEPAL • 27.5357°N 85.1284°E</div>
+          <h1 class="game-title">Bhimphedi – Suping<br /><span>Truck Simulator</span></h1>
+          <p class="hero-subtitle">Haul mountain cargo from <strong>Suping Village</strong> past <strong>Suping Gorge Camp</strong> to <strong>Bhimphedi Bazaar</strong> along winding Himalayan hairpin roads.</p>
+        </div>
+
+        <div class="hero-grid">
+          <!-- Driver Profile Setup Quick Panel -->
+          <div class="setup-panel">
+            <div class="panel-heading">
+              <h2>Select Driver</h2>
+              <button id="btnOpenProfileFromHome" type="button" class="link-btn">License Card &amp; Photo</button>
+            </div>
+
+            <div class="preset-drivers" role="group" aria-label="Preset driver names">
+              <button type="button" class="driver-chip active" data-driver="Anush">Anush</button>
+              <button type="button" class="driver-chip" data-driver="Abhishek">Abhishek</button>
+              <button type="button" class="driver-chip" data-driver="Ramkumar">Ramkumar</button>
+            </div>
+
+            <div class="home-driver-preview">
+              <div class="license-mini-avatar">
+                <img id="homeDriverPhoto" class="driver-avatar-img hidden" alt="Selected driver" />
+                <span id="homeDriverInitials" class="driver-avatar-initials lg">A</span>
+              </div>
+              <div class="home-driver-info">
+                <label for="homeCustomName" class="field-label">Driver Name</label>
+                <input id="homeCustomName" type="text" maxlength="24" class="text-input" placeholder="Enter custom name..." value="Anush" />
+                <label class="upload-inline-btn" for="homePhotoUpload">
+                  <span>📷 Upload Profile Picture</span>
+                  <input id="homePhotoUpload" type="file" accept="image/*" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Route / Weather / Control Quick Config -->
+          <div class="setup-panel">
+            <div class="panel-heading">
+              <h2>Trip Options</h2>
+            </div>
+
+            <div class="option-row">
+              <span class="field-label">Direction</span>
+              <div class="seg-group" id="homeDirectionGroup">
+                <button type="button" class="seg-btn active" data-dir="uphill">Suping → Bhimphedi</button>
+                <button type="button" class="seg-btn" data-dir="downhill">Bhimphedi → Suping</button>
+              </div>
+            </div>
+
+            <div class="option-row">
+              <span class="field-label">Weather</span>
+              <div class="seg-group" id="homeWeatherGroup">
+                <button type="button" class="seg-btn active" data-weather="sunny">☀️ Sunny</button>
+                <button type="button" class="seg-btn" data-weather="foggy">🌫️ Foggy</button>
+                <button type="button" class="seg-btn" data-weather="rain">🌧️ Monsoon</button>
+              </div>
+            </div>
+
+            <div class="option-row">
+              <span class="field-label">Controls</span>
+              <div class="seg-group" id="homeCtrlGroup">
+                <button type="button" class="seg-btn active" data-ctrl="wheel">Wheel</button>
+                <button type="button" class="seg-btn" data-ctrl="arrows">Buttons</button>
+                <button type="button" class="seg-btn" data-ctrl="swipe">Swipe</button>
+                <button type="button" class="seg-btn" data-ctrl="tilt">Tilt</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-cta-row">
+          <button id="btnStartDrive" type="button" class="primary-btn">
+            <span>🚚 Start Engine &amp; Drive</span>
+          </button>
+          <a class="secondary-btn" href="https://www.google.com/maps?q=27.5357249,85.1284191" target="_blank" rel="noopener noreferrer">
+            <span>🗺️ View Real Location</span>
+          </a>
+        </div>
+        <p id="homeBestTime" class="best-time-note"></p>
+      </div>
+    </section>
+
+    <!-- Driver Profile & Official-Style License Card Modal -->
+    <div id="profileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="profileModalTitle">Driver Profile &amp; License</h2>
+          <button id="btnCloseProfile" type="button" class="close-btn" aria-label="Close profile menu">✕</button>
+        </div>
+
+        <!-- In-Game Driver License Card -->
+        <div class="license-card">
+          <div class="license-top-band">
+            <div>
+              <div class="lic-country">NEPAL • BAGMATI PROVINCE</div>
+              <div class="lic-title">MOUNTAIN CARGO DRIVING LICENSE</div>
+            </div>
+            <div class="lic-seal">BA • MA</div>
+          </div>
+          <div class="license-body">
+            <div class="license-photo-frame">
+              <img id="licPhoto" class="driver-avatar-img hidden" alt="Driver license portrait" />
+              <span id="licInitials" class="driver-avatar-initials xl">A</span>
+            </div>
+            <div class="license-fields">
+              <div class="lic-field">
+                <span class="lic-k">DRIVER NAME</span>
+                <span id="licName" class="lic-v lic-name-val">ANUSH</span>
+              </div>
+              <div class="lic-field-row">
+                <div class="lic-field">
+                  <span class="lic-k">LICENSE NO.</span>
+                  <span id="licNumber" class="lic-v mono-sm">MKW-027-5357</span>
+                </div>
+                <div class="lic-field">
+                  <span class="lic-k">CLASS</span>
+                  <span class="lic-v">H-TRUCK</span>
+                </div>
+              </div>
+              <div class="lic-field">
+                <span class="lic-k">ROUTE PERMIT</span>
+                <span class="lic-v">Suping Village ↔ Bhimphedi Bazaar</span>
+              </div>
+              <div class="lic-field-row">
+                <div class="lic-field">
+                  <span class="lic-k">TRIPS</span>
+                  <span id="licTrips" class="lic-v mono-sm">0</span>
+                </div>
+                <div class="lic-field">
+                  <span class="lic-k">BEST TIME</span>
+                  <span id="licBest" class="lic-v mono-sm">--:--</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edit Controls -->
+        <div class="modal-form">
+          <label class="field-label">Quick-Select Driver</label>
+          <div class="preset-drivers" role="group" aria-label="Preset drivers">
+            <button type="button" class="driver-chip" data-driver="Anush">Anush</button>
+            <button type="button" class="driver-chip" data-driver="Abhishek">Abhishek</button>
+            <button type="button" class="driver-chip" data-driver="Ramkumar">Ramkumar</button>
+          </div>
+
+          <label for="profileCustomName" class="field-label">Custom Driver Name</label>
+          <input id="profileCustomName" type="text" maxlength="24" class="text-input" placeholder="Type any driver name..." />
+
+          <div class="photo-upload-row">
+            <label class="upload-btn-full" for="profilePhotoUpload">
+              <span>📷 Upload Profile Picture (Camera / Gallery)</span>
+              <input id="profilePhotoUpload" type="file" accept="image/*" hidden />
+            </label>
+            <button id="btnRemovePhoto" type="button" class="secondary-btn sm-btn">Remove</button>
+          </div>
+
+          <div class="option-row compact">
+            <span class="field-label">Control Method</span>
+            <div class="seg-group" id="modalCtrlGroup">
+              <button type="button" class="seg-btn" data-ctrl="wheel">Wheel</button>
+              <button type="button" class="seg-btn" data-ctrl="arrows">Buttons</button>
+              <button type="button" class="seg-btn" data-ctrl="swipe">Swipe</button>
+              <button type="button" class="seg-btn" data-ctrl="tilt">Tilt</button>
+            </div>
+          </div>
+
+          <button id="btnModalTiltPerm" type="button" class="secondary-btn full-width hidden">
+            📱 Enable Tilt Permission (iOS Safari)
+          </button>
+
+          <button id="btnSaveProfile" type="button" class="primary-btn full-width">
+            Save &amp; Continue
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pauseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <div class="modal-card compact-card">
+        <div class="modal-header">
+          <h2 id="pauseTitle">Trip Paused</h2>
+          <button id="btnResumeClose" type="button" class="close-btn" aria-label="Resume">✕</button>
+        </div>
+        <p class="modal-sub">Pulling over safely on the Bhimphedi–Suping highway.</p>
+        <div class="pause-actions">
+          <button id="btnResume" type="button" class="primary-btn full-width">▶ Resume Driving</button>
+          <button id="btnPauseProfile" type="button" class="secondary-btn full-width">🪪 Driver Profile &amp; Controls</button>
+          <button id="btnRestart" type="button" class="secondary-btn full-width">↻ Restart Trip</button>
+          <button id="btnExitHome" type="button" class="secondary-btn full-width">⌂ Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trip Complete / Out of Fuel / Wrecked Modal -->
+    <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="modal-card result-card">
+        <div id="resultBadge" class="result-badge">ARRIVED!</div>
+        <h2 id="resultTitle">Welcome to Bhimphedi Bazaar</h2>
+        <p id="resultSub" class="modal-sub">Cargo delivered safely from Suping Village.</p>
+        <div id="resultStars" class="result-stars" aria-label="Rating">★★★</div>
+
+        <div class="result-driver-strip">
+          <span class="driver-avatar-wrap">
+            <img id="resDriverPhoto" class="driver-avatar-img hidden" alt="Driver" />
+            <span id="resDriverInitials" class="driver-avatar-initials">A</span>
+          </span>
+          <div>
+            <div id="resDriverName" class="res-driver-name">Anush</div>
+            <div id="resRank" class="res-rank">Makawanpur Highway Ustaad</div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-cell">
+            <span class="stat-label">Time</span>
+            <span id="resTime" class="stat-val mono-val">01:12</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label">Best Time</span>
+            <span id="resBest" class="stat-val mono-val">01:12</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label">Cargo</span>
+            <span id="resCargo" class="stat-val mono-val">96%</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label">Fuel Left</span>
+            <span id="resFuel" class="stat-val mono-val">68%</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label">Safe Horns</span>
+            <span id="resHorns" class="stat-val mono-val">4</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label">Distance</span>
+            <span id="resDist" class="stat-val mono-val">2.40 km</span>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button id="btnReturnTrip" type="button" class="primary-btn">↺ Return Trip</button>
+          <button id="btnDriveAgain" type="button" class="secondary-btn">↻ Drive Again</button>
+          <button id="btnResultHome" type="button" class="secondary-btn">⌂ Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet.js Library -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Game Modules (zero build step, classic scripts for universal GitHub Pages compatibility) -->
+  <script src="js/audio.js"></script>
+  <script src="js/route-map.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
